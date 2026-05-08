@@ -1,0 +1,952 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>Catching Fruits Game</title>
+    <style>
+        :root {
+            --primary: #4CAF50;
+            --primary-dark: #388E3C;
+            --secondary: #FF9800;
+            --danger: #F44336;
+            --bg-color: #f0f8ff;
+            --panel-bg: #ffffff;
+            --text-dark: #333333;
+            --font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            user-select: none;
+        }
+
+        body {
+            font-family: var(--font-family);
+            background-color: var(--bg-color);
+            color: var(--text-dark);
+            overflow: hidden;
+            width: 100vw;
+            height: 100vh;
+        }
+
+        /* UI Views */
+        .view {
+            display: none;
+            width: 100%;
+            height: 100%;
+            position: absolute;
+            top: 0;
+            left: 0;
+        }
+        .view.active {
+            display: flex;
+            flex-direction: column;
+        }
+
+        /* Start Screen */
+        #start-screen {
+            background: linear-gradient(135deg, #a1c4fd 0%, #c2e9fb 100%);
+            align-items: center;
+            justify-content: center;
+            position: relative;
+            overflow: hidden;
+        }
+        
+        .start-menu-box {
+            background: rgba(255, 255, 255, 0.95);
+            padding: 50px;
+            border-radius: 20px;
+            box-shadow: 0 15px 35px rgba(0,0,0,0.2);
+            text-align: center;
+            z-index: 2;
+            max-width: 600px;
+            width: 90%;
+            animation: popIn 0.5s ease-out;
+        }
+
+        .floating-fruit {
+            position: absolute;
+            font-size: 4em;
+            opacity: 0.6;
+            animation: float 6s ease-in-out infinite;
+            z-index: 1;
+        }
+
+        @keyframes float {
+            0%, 100% { transform: translateY(0) rotate(0deg); }
+            50% { transform: translateY(-20px) rotate(10deg); }
+        }
+
+        /* Creditors */
+        .creditor-main {
+            margin-top: 20px;
+            font-size: 0.9em;
+            color: #666;
+            font-weight: bold;
+        }
+
+        /* Teacher Panel */
+        #teacher-panel {
+            background: linear-gradient(135deg, #e0f7fa 0%, #b2ebf2 100%);
+            padding: 20px;
+            overflow-y: auto;
+            align-items: center;
+        }
+
+        .panel-container {
+            background: var(--panel-bg);
+            max-width: 800px;
+            width: 100%;
+            border-radius: 16px;
+            box-shadow: 0 10px 30px rgba(0,0,0,0.1);
+            padding: 30px;
+            margin: 20px 0;
+        }
+
+        h1 {
+            text-align: center;
+            color: var(--primary-dark);
+            margin-bottom: 20px;
+            font-size: 2.5em;
+            text-shadow: 1px 1px 2px rgba(0,0,0,0.1);
+        }
+
+        h2 {
+            font-size: 1.5em;
+            margin-bottom: 15px;
+            color: var(--secondary);
+            border-bottom: 2px solid #eee;
+            padding-bottom: 5px;
+        }
+
+        .form-group { margin-bottom: 20px; }
+        .form-row { display: flex; gap: 15px; margin-bottom: 15px; flex-wrap: wrap; }
+        .form-row > div { flex: 1; min-width: 200px; }
+
+        label { display: block; font-weight: bold; margin-bottom: 8px; color: #555; }
+
+        input[type="text"], input[type="number"], select, textarea {
+            width: 100%; padding: 10px; border: 2px solid #ccc;
+            border-radius: 8px; font-size: 1em; transition: border-color 0.3s;
+            font-family: var(--font-family);
+        }
+        
+        textarea { resize: vertical; min-height: 80px; }
+        input:focus, select:focus, textarea:focus { outline: none; border-color: var(--primary); }
+
+        button {
+            background-color: var(--primary); color: white; border: none;
+            padding: 12px 24px; font-size: 1.1em; border-radius: 8px;
+            cursor: pointer; font-weight: bold; transition: background 0.2s, transform 0.1s;
+            box-shadow: 0 4px 6px rgba(0,0,0,0.1);
+        }
+
+        button:hover { background-color: var(--primary-dark); transform: translateY(-2px); }
+        button:active { transform: translateY(0); }
+
+        button.btn-secondary { background-color: var(--secondary); }
+        button.btn-secondary:hover { background-color: #e68a00; }
+        
+        button.btn-danger { background-color: var(--danger); }
+        button.btn-danger:hover { background-color: #d32f2f; }
+        
+        button.btn-large {
+            display: block; width: 100%; font-size: 1.5em; padding: 15px;
+            margin-top: 20px; background: linear-gradient(to right, #4CAF50, #8BC34A);
+        }
+
+        .category-card {
+            border: 1px solid #ddd; padding: 15px; border-radius: 8px;
+            margin-bottom: 15px; background: #fafafa; position: relative;
+        }
+        .delete-cat-btn { position: absolute; top: 10px; right: 10px; padding: 5px 10px; font-size: 0.9em; }
+
+        /* Game View */
+        #game-view { position: relative; background: linear-gradient(to bottom, #87CEEB 0%, #E0F6FF 100%); }
+        #gameCanvas { display: block; width: 100%; height: 100%; }
+
+        #hud { position: absolute; top: 0; left: 0; width: 100%; padding: 15px; display: flex; justify-content: space-between; pointer-events: none; z-index: 10; }
+        .team-hud { background: rgba(255, 255, 255, 0.85); padding: 10px 20px; border-radius: 12px; box-shadow: 0 4px 10px rgba(0,0,0,0.15); border: 3px solid; pointer-events: auto; text-align: center; }
+        #team1-hud { border-color: #FF5722; }
+        #team2-hud { border-color: #2196F3; }
+        .team-name { font-size: 1.2em; font-weight: bold; color: #333; }
+        .score { font-size: 2em; font-weight: 900; }
+        #t1-score { color: #FF5722; }
+        #t2-score { color: #2196F3; }
+        .combo { font-size: 0.9em; color: #FF9800; font-weight: bold; height: 1.2em;}
+
+        #center-hud { display: flex; flex-direction: column; align-items: center; gap: 10px; pointer-events: auto; }
+        .timer-box { background: rgba(255,255,255,0.9); padding: 10px 25px; border-radius: 20px; font-size: 2em; font-weight: 900; color: #E91E63; box-shadow: 0 4px 10px rgba(0,0,0,0.2); border: 3px solid #E91E63; }
+        #instructions-display { background: rgba(0,0,0,0.6); color: white; padding: 5px 15px; border-radius: 10px; font-size: 1.1em; text-align: center; max-width: 400px; }
+
+        .controls-overlay { position: absolute; bottom: 20px; width: 100%; display: flex; justify-content: space-between; padding: 0 20px; pointer-events: none; z-index: 10; }
+        .team-controls { display: flex; gap: 15px; pointer-events: auto; }
+        .control-btn { width: 60px; height: 60px; border-radius: 50%; background: rgba(255,255,255,0.7); border: 3px solid #333; font-size: 1.5em; font-weight: bold; display: flex; align-items: center; justify-content: center; cursor: pointer; box-shadow: 0 4px 6px rgba(0,0,0,0.2); touch-action: manipulation; }
+        .control-btn:active { background: rgba(200,200,200,0.9); transform: scale(0.95); }
+
+        .overlay { position: absolute; top: 0; left: 0; width: 100%; height: 100%; background: rgba(0,0,0,0.7); display: none; flex-direction: column; align-items: center; justify-content: center; z-index: 20; color: white; text-align: center; }
+        .overlay-content { background: var(--panel-bg); color: var(--text-dark); padding: 40px; border-radius: 20px; box-shadow: 0 10px 40px rgba(0,0,0,0.5); max-width: 600px; width: 90%; animation: popIn 0.3s ease-out; }
+        @keyframes popIn { 0% { transform: scale(0.8); opacity: 0; } 100% { transform: scale(1); opacity: 1; } }
+        .overlay h1 { color: var(--primary-dark); font-size: 3em; margin-bottom: 10px; }
+        .overlay p { font-size: 1.5em; margin-bottom: 20px; }
+        .results-box { display: flex; justify-content: space-around; margin-bottom: 30px; }
+        .result-team { text-align: center; }
+        .result-score { font-size: 2.5em; font-weight: bold; }
+        
+        /* Updated Top Controls to sit naturally without absolute positioning */
+        .top-controls { display: flex; gap: 10px; pointer-events: auto; z-index: 15; }
+        .icon-btn { background: rgba(255,255,255,0.8); border: none; border-radius: 8px; width: 40px; height: 40px; font-size: 1.2em; cursor: pointer; box-shadow: 0 2px 5px rgba(0,0,0,0.2); display: flex; align-items: center; justify-content: center; }
+        .icon-btn:hover { background: white; }
+
+        @media (max-width: 768px) {
+            h1 { font-size: 1.8em; }
+            .timer-box { font-size: 1.5em; padding: 5px 15px; }
+            .score { font-size: 1.5em; }
+            .team-hud { padding: 5px 10px; }
+            .control-btn { width: 50px; height: 50px; font-size: 1.2em; }
+            .start-menu-box h1 { font-size: 2.5em; }
+        }
+    </style>
+</head>
+<body>
+
+    <div id="start-screen" class="view active">
+        <div class="floating-fruit" style="top: 10%; left: 10%; animation-delay: 0s;">🍎</div>
+        <div class="floating-fruit" style="top: 20%; right: 15%; animation-delay: 1s;">🍌</div>
+        <div class="floating-fruit" style="bottom: 15%; left: 20%; animation-delay: 2s;">🍇</div>
+        <div class="floating-fruit" style="bottom: 25%; right: 10%; animation-delay: 3s;">🍉</div>
+        <div class="floating-fruit" style="top: 50%; left: 5%; animation-delay: 4s;">🍓</div>
+        <div class="floating-fruit" style="top: 60%; right: 5%; animation-delay: 5s;">🍍</div>
+        
+        <div class="start-menu-box">
+            <h1 id="start-title">Vocabulary Fruit Catch!</h1>
+            <div style="font-size: 4em; margin-bottom: 30px; display:flex; justify-content:center; gap:10px;">
+                <span>🍎</span><span>🍉</span><span>🍌</span><span>🍇</span>
+            </div>
+            <button class="btn-large" onclick="startGame()">▶️ PLAY GAME</button>
+            <button class="btn-secondary btn-large" style="margin-top: 15px;" onclick="showTeacherPanel()">⚙️ TEACHER PANEL</button>
+            <div class="creditor-main">Follow me on Facebook: Kim Oyda</div>
+        </div>
+    </div>
+
+    <div id="teacher-panel" class="view">
+        <div class="panel-container">
+            <h1>🍎 Game Settings 🍇</h1>
+            <p style="text-align:center; color:#666; margin-bottom: 20px;">Teacher Control Panel - Auto Saves Offline</p>
+
+            <div class="form-group">
+                <label>Game Title</label>
+                <input type="text" id="setting-title" value="Vocabulary Fruit Catch!">
+            </div>
+
+            <div class="form-group">
+                <label>Instructions for Students</label>
+                <input type="text" id="setting-instructions" value="Catch the fruits that match the category!">
+            </div>
+
+            <div class="form-row">
+                <div>
+                    <label>Game Duration (seconds)</label>
+                    <input type="number" id="setting-time" value="60" min="10" max="300">
+                </div>
+                <div>
+                    <label>Difficulty</label>
+                    <select id="setting-difficulty">
+                        <option value="easy">Easy (Slow, Few fruits)</option>
+                        <option value="medium" selected>Medium (Normal)</option>
+                        <option value="hard">Hard (Fast, Many fruits)</option>
+                    </select>
+                </div>
+                <div>
+                    <label>Sound Effects</label>
+                    <select id="setting-sound">
+                        <option value="true">Enabled</option>
+                        <option value="false">Disabled</option>
+                    </select>
+                </div>
+            </div>
+
+            <h2>📚 Category Management</h2>
+            <div class="form-group">
+                <label>Select Active Category to Play & Edit</label>
+                <select id="active-category-select"></select>
+            </div>
+
+            <div id="categories-container"></div>
+
+            <div class="form-row" style="margin-top: 15px;">
+                <button class="btn-secondary" onclick="addCategory()">+ Add New Category</button>
+                <button class="btn-danger" style="margin-left:auto;" onclick="resetData()">Reset All Defaults</button>
+            </div>
+
+            <div style="display: flex; gap: 15px; margin-top: 30px;">
+                <button class="btn-secondary" style="flex: 1; font-size: 1.2em;" onclick="showStartScreen()">⬅️ Home</button>
+                <button class="btn-large" style="flex: 2; margin-top: 0;" onclick="startGame()">▶️ START GAME</button>
+            </div>
+        </div>
+    </div>
+
+    <div id="game-view" class="view">
+        <div id="hud">
+            <div id="team1-hud" class="team-hud">
+                <div class="team-name">TEAM 1 (Q/W)</div>
+                <div id="t1-score" class="score">0</div>
+                <div id="t1-combo" class="combo"></div>
+            </div>
+            
+            <div id="center-hud">
+                <div style="display: flex; align-items: center; justify-content: center; gap: 15px; flex-wrap: wrap;">
+                    <div id="game-timer" class="timer-box">01:00</div>
+                    <div class="top-controls">
+                        <button class="icon-btn" onclick="togglePause()" id="pause-btn">⏸️</button>
+                        <button class="icon-btn" onclick="toggleFullscreen()" id="fs-btn">⛶</button>
+                        <button class="icon-btn" onclick="endGameEarly()" style="color:red; font-weight:bold;">✖</button>
+                    </div>
+                </div>
+                <div id="instructions-display"></div>
+            </div>
+
+            <div id="team2-hud" class="team-hud">
+                <div class="team-name">TEAM 2 (O/P)</div>
+                <div id="t2-score" class="score">0</div>
+                <div id="t2-combo" class="combo"></div>
+            </div>
+        </div>
+
+        <canvas id="gameCanvas"></canvas>
+
+        <div class="controls-overlay">
+            <div class="team-controls">
+                <div class="control-btn" id="btn-t1-left">←</div>
+                <div class="control-btn" id="btn-t1-right">→</div>
+            </div>
+            <div class="team-controls">
+                <div class="control-btn" id="btn-t2-left">←</div>
+                <div class="control-btn" id="btn-t2-right">→</div>
+            </div>
+        </div>
+
+        <div id="countdown-overlay" class="overlay">
+            <h1 id="countdown-text" style="font-size: 8em; text-shadow: 2px 2px 10px rgba(0,0,0,0.5);">3</h1>
+        </div>
+
+        <div id="pause-overlay" class="overlay">
+            <div class="overlay-content">
+                <h1>Game Paused</h1>
+                <p>Take a deep breath!</p>
+                <button onclick="togglePause()">Resume Game</button>
+            </div>
+        </div>
+
+        <div id="game-over-overlay" class="overlay">
+            <div class="overlay-content">
+                <h1 id="win-title">Time's Up!</h1>
+                <div class="results-box">
+                    <div class="result-team">
+                        <h2 style="color:#FF5722">Team 1</h2>
+                        <div id="final-t1-score" class="result-score">0</div>
+                    </div>
+                    <div class="result-team">
+                        <h2 style="color:#2196F3">Team 2</h2>
+                        <div id="final-t2-score" class="result-score">0</div>
+                    </div>
+                </div>
+                <p id="winner-announcement" style="font-weight:bold; color:var(--primary-dark); font-size:2em;"></p>
+                <div class="form-row" style="justify-content: center; margin-top:20px; gap: 10px;">
+                    <button onclick="playAgain()">Play Again</button>
+                    <button class="btn-secondary" onclick="showStartScreen()">Main Menu</button>
+                    <button class="btn-secondary" onclick="showTeacherPanel()">Setup</button>
+                </div>
+            </div>
+        </div>
+    </div>
+
+    <script>
+        const DEFAULT_DATA = {
+            title: "Vocabulary Fruit Catch!",
+            instructions: "Catch the fruits that match the category!",
+            duration: 60,
+            difficulty: "medium",
+            soundEnabled: true,
+            activeCategoryId: "cat1",
+            categories: [
+                { id: "cat1", name: "Transportation 🚗", correctWords: "Car, Bus, Train, Airplane, Bicycle, Boat, Helicopter, Motorcycle", wrongWords: "Apple, Dog, House, Tree, Cloud, Pencil, Shoe, Guitar" },
+                { id: "cat2", name: "Animals 🦁", correctWords: "Lion, Tiger, Elephant, Monkey, Zebra, Giraffe, Penguin, Bear", wrongWords: "Car, Pizza, Table, Computer, Shirt, Sun, Water, Book" }
+            ]
+        };
+
+        let appData = {};
+
+        const views = {
+            start: document.getElementById('start-screen'),
+            panel: document.getElementById('teacher-panel'),
+            game: document.getElementById('game-view')
+        };
+        const els = {
+            title: document.getElementById('setting-title'),
+            instructions: document.getElementById('setting-instructions'),
+            time: document.getElementById('setting-time'),
+            difficulty: document.getElementById('setting-difficulty'),
+            sound: document.getElementById('setting-sound'),
+            activeCatSelect: document.getElementById('active-category-select'),
+            catContainer: document.getElementById('categories-container'),
+            canvas: document.getElementById('gameCanvas')
+        };
+
+        const ctx = els.canvas.getContext('2d');
+
+        let gameState = {
+            isRunning: false, isPaused: false, timeRemaining: 0, lastFrameTime: 0, spawnTimer: 0,
+            activeCategory: null, correctList: [], wrongList: [], fruits: [], particles: [], feedbacks: [],
+            animationFrameReq: null, timerInterval: null
+        };
+
+        const teams = {
+            t1: { x: 0, y: 0, width: 100, height: 80, score: 0, combo: 0, keys: { left: 'KeyQ', right: 'KeyW' }, activeKeys: {left: false, right: false}, color: '#FF5722', name: 'Team 1' },
+            t2: { x: 0, y: 0, width: 100, height: 80, score: 0, combo: 0, keys: { left: 'KeyO', right: 'KeyP' }, activeKeys: {left: false, right: false}, color: '#2196F3', name: 'Team 2' }
+        };
+
+        const FRUIT_TYPES = ['🍎', '🍊', '🍌', '🍉', '🍇', '🍓', '🍑', '🍍'];
+
+        const audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+        function playTone(freq, type, duration, vol=0.1) {
+            if(!appData.soundEnabled || audioCtx.state === 'suspended') return;
+            const osc = audioCtx.createOscillator();
+            const gain = audioCtx.createGain();
+            osc.type = type; osc.frequency.setValueAtTime(freq, audioCtx.currentTime);
+            gain.gain.setValueAtTime(vol, audioCtx.currentTime);
+            gain.gain.exponentialRampToValueAtTime(0.001, audioCtx.currentTime + duration);
+            osc.connect(gain); gain.connect(audioCtx.destination);
+            osc.start(); osc.stop(audioCtx.currentTime + duration);
+        }
+
+        const sounds = {
+            correct: () => { playTone(523.25, 'sine', 0.1, 0.2); setTimeout(() => playTone(659.25, 'sine', 0.2, 0.2), 100); },
+            wrong: () => { playTone(300, 'sawtooth', 0.2, 0.2); setTimeout(() => playTone(250, 'sawtooth', 0.3, 0.2), 150); },
+            click: () => playTone(800, 'square', 0.05, 0.05),
+            win: () => { let time = 0; [523.25, 659.25, 783.99, 1046.50].forEach((f, i) => { setTimeout(() => playTone(f, 'square', 0.2, 0.1), i * 150); }); }
+        };
+
+        document.body.addEventListener('click', () => { if(audioCtx.state === 'suspended') audioCtx.resume(); }, {once: true});
+
+        function loadData() {
+            try {
+                const saved = localStorage.getItem('catchingFruitsData');
+                if (saved) {
+                    const parsed = JSON.parse(saved);
+                    // Merge saved data with defaults to prevent missing variable crashes
+                    appData = { ...JSON.parse(JSON.stringify(DEFAULT_DATA)), ...parsed };
+                    
+                    // Safely check if categories exist and are valid (repairs corrupted saves)
+                    if (!appData.categories || !Array.isArray(appData.categories) || appData.categories.length === 0) {
+                        appData.categories = JSON.parse(JSON.stringify(DEFAULT_DATA.categories));
+                        appData.activeCategoryId = DEFAULT_DATA.activeCategoryId;
+                    }
+                } else {
+                    appData = JSON.parse(JSON.stringify(DEFAULT_DATA));
+                }
+            } catch (e) { 
+                appData = JSON.parse(JSON.stringify(DEFAULT_DATA)); 
+            }
+            populateForm();
+        }
+
+        function saveData() {
+            appData.title = els.title.value;
+            appData.instructions = els.instructions.value;
+            appData.duration = parseInt(els.time.value) || 60;
+            appData.difficulty = els.difficulty.value;
+            appData.soundEnabled = els.sound.value === 'true';
+            appData.activeCategoryId = els.activeCatSelect.value;
+            
+            const activeCard = document.querySelector('.category-card');
+            if (activeCard) {
+                const id = activeCard.dataset.id;
+                const catIndex = appData.categories.findIndex(c => c.id === id);
+                if (catIndex !== -1) {
+                    appData.categories[catIndex].name = activeCard.querySelector('.cat-name').value;
+                    appData.categories[catIndex].correctWords = activeCard.querySelector('.cat-correct').value;
+                    appData.categories[catIndex].wrongWords = activeCard.querySelector('.cat-wrong').value;
+                }
+            }
+            try { localStorage.setItem('catchingFruitsData', JSON.stringify(appData)); } catch(e) {}
+            document.getElementById('start-title').innerText = appData.title;
+        }
+
+        function resetData() {
+            if(confirm("Are you sure you want to reset all settings to default?")) {
+                localStorage.removeItem('catchingFruitsData'); loadData(); sounds.click();
+            }
+        }
+        window.addEventListener('beforeunload', () => saveData());
+
+        function populateForm() {
+            els.title.value = appData.title;
+            els.instructions.value = appData.instructions;
+            els.time.value = appData.duration;
+            els.difficulty.value = appData.difficulty;
+            els.sound.value = appData.soundEnabled ? 'true' : 'false';
+            document.getElementById('start-title').innerText = appData.title;
+            renderCategories();
+        }
+
+        function renderCategories() {
+            els.catContainer.innerHTML = ''; els.activeCatSelect.innerHTML = '';
+            appData.categories.forEach(cat => {
+                const opt = document.createElement('option');
+                opt.value = cat.id; opt.textContent = cat.name;
+                if(cat.id === appData.activeCategoryId) opt.selected = true;
+                els.activeCatSelect.appendChild(opt);
+            });
+
+            const activeCat = appData.categories.find(c => c.id === appData.activeCategoryId) || appData.categories[0];
+            if (activeCat) {
+                const card = document.createElement('div'); card.className = 'category-card'; card.dataset.id = activeCat.id;
+                card.innerHTML = `
+                    <button class="btn-danger delete-cat-btn" onclick="deleteCategory('${activeCat.id}')">Delete Category</button>
+                    <div class="form-group"><label>Category Name</label><input type="text" class="cat-name" value="${activeCat.name}" onchange="saveData(); renderCategories()"></div>
+                    <div class="form-group"><label>Correct Words (Comma separated)</label><textarea class="cat-correct" oninput="saveData()">${activeCat.correctWords}</textarea></div>
+                    <div class="form-group"><label>Wrong Words / Distractors (Comma separated)</label><textarea class="cat-wrong" oninput="saveData()">${activeCat.wrongWords}</textarea></div>
+                `;
+                els.catContainer.appendChild(card);
+            }
+        }
+
+        function addCategory() {
+            sounds.click();
+            const newId = 'cat_' + Date.now();
+            appData.categories.push({ id: newId, name: "New Category", correctWords: "Word1, Word2", wrongWords: "Distractor1, Distractor2" });
+            appData.activeCategoryId = newId; saveData(); renderCategories();
+        }
+
+        function deleteCategory(id) {
+            sounds.click();
+            if(appData.categories.length <= 1) return alert("You must have at least one category.");
+            if(confirm("Delete this category?")) {
+                appData.categories = appData.categories.filter(c => c.id !== id);
+                if(appData.activeCategoryId === id) appData.activeCategoryId = appData.categories[0].id;
+                saveData(); renderCategories();
+            }
+        }
+
+        [els.title, els.instructions, els.time, els.difficulty, els.sound].forEach(el => { el.addEventListener('input', saveData); el.addEventListener('change', saveData); });
+        els.activeCatSelect.addEventListener('change', (e) => { appData.activeCategoryId = e.target.value; saveData(); renderCategories(); });
+
+        class Fruit {
+            constructor(x, text, isCorrect, speedMult) {
+                this.x = x; this.y = -50; this.size = 40; this.text = text; this.isCorrect = isCorrect;
+                this.speed = (Math.random() * 2 + 2) * speedMult;
+                this.emoji = FRUIT_TYPES[Math.floor(Math.random() * FRUIT_TYPES.length)];
+                this.rotation = 0; this.rotSpeed = (Math.random() - 0.5) * 0.05; this.markedForDeletion = false;
+            }
+            update(timeMult = 1.0) {
+                this.y += this.speed * timeMult; this.rotation += this.rotSpeed;
+                if(this.y > els.canvas.height + 100) this.markedForDeletion = true;
+            }
+            draw(ctx) {
+                ctx.save(); ctx.translate(this.x, this.y); ctx.rotate(this.rotation);
+                ctx.font = `${this.size}px Arial`; ctx.textAlign = 'center'; ctx.textBaseline = 'middle'; ctx.fillText(this.emoji, 0, 0);
+                ctx.rotate(-this.rotation); 
+                ctx.font = 'bold 16px var(--font-family)'; const textWidth = ctx.measureText(this.text).width;
+                ctx.fillStyle = 'rgba(255, 255, 255, 0.9)'; ctx.beginPath(); ctx.roundRect(-textWidth/2 - 8, 15, textWidth + 16, 24, 12); ctx.fill();
+                ctx.strokeStyle = '#ddd'; ctx.lineWidth = 2; ctx.stroke();
+                ctx.fillStyle = '#333'; ctx.fillText(this.text, 0, 27); ctx.restore();
+            }
+        }
+
+        class Particle {
+            constructor(x, y, color) {
+                this.x = x; this.y = y; this.vx = (Math.random() - 0.5) * 10; this.vy = (Math.random() - 0.5) * 10;
+                this.life = 1.0; this.decay = Math.random() * 0.02 + 0.02; this.color = color; this.size = Math.random() * 8 + 4;
+            }
+            update() { this.x += this.vx; this.y += this.vy; this.life -= this.decay; }
+            draw(ctx) { ctx.globalAlpha = Math.max(0, this.life); ctx.fillStyle = this.color; ctx.beginPath(); ctx.arc(this.x, this.y, this.size, 0, Math.PI*2); ctx.fill(); ctx.globalAlpha = 1.0; }
+        }
+
+        class Feedback {
+            constructor(x, y, text, color) { this.x = x; this.y = y; this.text = text; this.color = color; this.life = 1.0; this.vy = -2; }
+            update() { this.y += this.vy; this.life -= 0.03; }
+            draw(ctx) { ctx.save(); ctx.globalAlpha = Math.max(0, this.life); ctx.font = 'bold 24px var(--font-family)'; ctx.fillStyle = this.color; ctx.strokeStyle = 'white'; ctx.lineWidth = 3; ctx.textAlign = 'center'; ctx.strokeText(this.text, this.x, this.y); ctx.fillText(this.text, this.x, this.y); ctx.restore(); }
+        }
+
+        function resizeCanvas() {
+            els.canvas.width = window.innerWidth; els.canvas.height = window.innerHeight;
+            teams.t1.y = els.canvas.height - 100; teams.t2.y = els.canvas.height - 100;
+        }
+        window.addEventListener('resize', resizeCanvas);
+
+        window.addEventListener('keydown', (e) => {
+            if(!gameState.isRunning || gameState.isPaused) return;
+            if(e.code === teams.t1.keys.left) teams.t1.activeKeys.left = true;
+            if(e.code === teams.t1.keys.right) teams.t1.activeKeys.right = true;
+            if(e.code === teams.t2.keys.left) teams.t2.activeKeys.left = true;
+            if(e.code === teams.t2.keys.right) teams.t2.activeKeys.right = true;
+        });
+        window.addEventListener('keyup', (e) => {
+            if(e.code === teams.t1.keys.left) teams.t1.activeKeys.left = false;
+            if(e.code === teams.t1.keys.right) teams.t1.activeKeys.right = false;
+            if(e.code === teams.t2.keys.left) teams.t2.activeKeys.left = false;
+            if(e.code === teams.t2.keys.right) teams.t2.activeKeys.right = false;
+        });
+
+        function bindTouch(btnId, teamObj, dir) {
+            const btn = document.getElementById(btnId);
+            btn.addEventListener('touchstart', (e) => { e.preventDefault(); teamObj.activeKeys[dir] = true; }, {passive: false});
+            btn.addEventListener('touchend', (e) => { e.preventDefault(); teamObj.activeKeys[dir] = false; }, {passive: false});
+            btn.addEventListener('mousedown', (e) => { teamObj.activeKeys[dir] = true; });
+            btn.addEventListener('mouseup', (e) => { teamObj.activeKeys[dir] = false; });
+            btn.addEventListener('mouseleave', (e) => { teamObj.activeKeys[dir] = false; });
+        }
+        bindTouch('btn-t1-left', teams.t1, 'left'); bindTouch('btn-t1-right', teams.t1, 'right');
+        bindTouch('btn-t2-left', teams.t2, 'left'); bindTouch('btn-t2-right', teams.t2, 'right');
+
+        function toggleFullscreen() { sounds.click(); if (!document.fullscreenElement) document.documentElement.requestFullscreen().catch(err => {}); else if (document.exitFullscreen) document.exitFullscreen(); }
+
+        function drawBackground() {
+            ctx.fillStyle = 'rgba(255, 255, 255, 0.2)';
+            const time = Date.now() * 0.0005;
+            for(let i=0; i<5; i++) {
+                const cx = ((i * 300) + time * 20) % (els.canvas.width + 200) - 100;
+                const cy = 50 + (i % 3) * 40;
+                ctx.beginPath(); ctx.arc(cx, cy, 30, 0, Math.PI*2); ctx.arc(cx+25, cy-10, 40, 0, Math.PI*2); ctx.arc(cx+50, cy, 30, 0, Math.PI*2); ctx.fill();
+            }
+            ctx.fillStyle = '#2E7D32'; ctx.beginPath();
+            for(let x= -50; x < els.canvas.width + 100; x += 150) ctx.arc(x, 0, 100, 0, Math.PI*2); ctx.fill();
+            ctx.fillStyle = '#388E3C'; ctx.beginPath();
+            for(let x= 20; x < els.canvas.width + 100; x += 180) ctx.arc(x, -20, 120, 0, Math.PI*2); ctx.fill();
+        }
+
+        function drawBasket(team) {
+            ctx.save(); ctx.translate(team.x, team.y);
+            if(team.shake > 0) { ctx.translate((Math.random()-0.5)*10, (Math.random()-0.5)*10); team.shake--; }
+            
+            const w = team.width;
+            const h = team.height;
+
+            // Base shadow
+            ctx.fillStyle = 'rgba(0,0,0,0.3)';
+            ctx.beginPath();
+            ctx.ellipse(w/2, h, w/2 - 5, 8, 0, 0, Math.PI*2);
+            ctx.fill();
+
+            // Inside back of basket
+            ctx.fillStyle = team.color;
+            ctx.beginPath();
+            ctx.ellipse(w/2, 10, w/2 - 5, 8, 0, 0, Math.PI*2);
+            ctx.fill();
+            ctx.fillStyle = 'rgba(0,0,0,0.5)'; // Shadow inside
+            ctx.fill();
+
+            // Main woven body path
+            ctx.beginPath();
+            ctx.moveTo(5, 10);
+            ctx.lineTo(w - 5, 10);
+            ctx.bezierCurveTo(w - 5, h/2, w - 15, h, w/2 + 15, h);
+            ctx.lineTo(w/2 - 15, h);
+            ctx.bezierCurveTo(15, h, 5, h/2, 5, 10);
+            ctx.closePath();
+            
+            // Realistic 3D cylindrical shading base
+            let bodyGrd = ctx.createLinearGradient(0, 0, w, 0);
+            bodyGrd.addColorStop(0, 'rgba(0,0,0,0.5)'); // dark edge
+            bodyGrd.addColorStop(0.15, team.color); // base color
+            bodyGrd.addColorStop(0.5, 'rgba(255,255,255,0.4)'); // highlight
+            bodyGrd.addColorStop(0.85, team.color); // base color
+            bodyGrd.addColorStop(1, 'rgba(0,0,0,0.5)'); // dark edge
+
+            ctx.fillStyle = team.color;
+            ctx.fill();
+            ctx.fillStyle = bodyGrd;
+            ctx.fill();
+
+            // Realistic woven texture (clipped to body)
+            ctx.save();
+            ctx.clip();
+            ctx.strokeStyle = 'rgba(0, 0, 0, 0.25)';
+            ctx.lineWidth = 2;
+            
+            // Horizontal weaves with 3D highlights
+            for(let j = 15; j < h; j += 10) {
+                ctx.beginPath();
+                ctx.moveTo(0, j);
+                ctx.quadraticCurveTo(w/2, j+6, w, j);
+                ctx.stroke();
+                
+                ctx.strokeStyle = 'rgba(255, 255, 255, 0.25)';
+                ctx.beginPath();
+                ctx.moveTo(0, j+2);
+                ctx.quadraticCurveTo(w/2, j+8, w, j+2);
+                ctx.stroke();
+                ctx.strokeStyle = 'rgba(0, 0, 0, 0.25)'; // Reset for next dark line
+            }
+            
+            // Vertical weaves
+            for(let i = 10; i < w; i += 12) {
+                ctx.beginPath();
+                ctx.moveTo(i, 10);
+                // Curve slightly to match the basket bulge
+                ctx.quadraticCurveTo(i + (w/2 - i)*0.15, h/2, i, h);
+                ctx.stroke();
+            }
+            ctx.restore();
+
+            // Body outline
+            ctx.lineWidth = 2;
+            ctx.strokeStyle = 'rgba(0,0,0,0.7)';
+            ctx.stroke();
+
+            // 3D Team-colored rim
+            let rimGrd = ctx.createLinearGradient(0, -2, 0, 20);
+            rimGrd.addColorStop(0, 'rgba(255,255,255,0.8)');
+            rimGrd.addColorStop(0.3, team.color);
+            rimGrd.addColorStop(0.8, team.color);
+            rimGrd.addColorStop(1, 'rgba(0,0,0,0.6)');
+
+            ctx.fillStyle = rimGrd;
+            ctx.beginPath();
+            if(ctx.roundRect) ctx.roundRect(0, -2, w, 22, 10);
+            else ctx.fillRect(0, -2, w, 22);
+            ctx.fill();
+            
+            ctx.strokeStyle = 'rgba(0,0,0,0.8)';
+            ctx.lineWidth = 2;
+            ctx.stroke();
+
+            // Inside opening of the rim to give thickness
+            ctx.fillStyle = 'rgba(0,0,0,0.3)';
+            ctx.beginPath();
+            ctx.ellipse(w/2, 8, w/2 - 4, 6, 0, 0, Math.PI*2);
+            ctx.fill();
+
+            // Name tag badge (metallic/plastic look)
+            let badgeGrd = ctx.createLinearGradient(w/2 - 35, 0, w/2 + 35, 0);
+            badgeGrd.addColorStop(0, '#e0e0e0');
+            badgeGrd.addColorStop(0.5, '#ffffff');
+            badgeGrd.addColorStop(1, '#c0c0c0');
+
+            ctx.fillStyle = badgeGrd;
+            ctx.beginPath();
+            if(ctx.roundRect) ctx.roundRect(w/2 - 35, h - 25, 70, 22, 6);
+            else ctx.fillRect(w/2 - 35, h - 25, 70, 22);
+            ctx.fill();
+            
+            ctx.strokeStyle = 'rgba(0,0,0,0.5)';
+            ctx.lineWidth = 1;
+            ctx.stroke();
+
+            // Badge text
+            ctx.fillStyle = '#222222';
+            ctx.font = 'bold 12px Arial';
+            ctx.textAlign = 'center';
+            ctx.textBaseline = 'middle';
+            ctx.fillText(team.name, w/2, h - 14);
+
+            ctx.restore();
+        }
+
+        function createParticles(x, y, color, amount) { for(let i=0; i<amount; i++) gameState.particles.push(new Particle(x, y, color)); }
+
+        function getTimeMultiplier() {
+            if (!gameState.isRunning) return 1.0;
+            if (gameState.timeRemaining <= 15) return 2.0;
+            if (gameState.timeRemaining <= 60) return 1.25;
+            return 1.0;
+        }
+
+        function getPointsPerCatch() {
+            if (!gameState.isRunning) return 10;
+            if (gameState.timeRemaining <= 15) return 15;
+            return 10;
+        }
+
+        function updateLogic() {
+            const speed = els.canvas.width * 0.008;
+
+            if(teams.t1.activeKeys.left) teams.t1.x = Math.max(0, teams.t1.x - speed);
+            if(teams.t1.activeKeys.right) teams.t1.x = Math.min(els.canvas.width - teams.t1.width, teams.t1.x + speed);
+            if(teams.t2.activeKeys.left) teams.t2.x = Math.max(0, teams.t2.x - speed);
+            if(teams.t2.activeKeys.right) teams.t2.x = Math.min(els.canvas.width - teams.t2.width, teams.t2.x + speed);
+
+            gameState.spawnTimer++;
+            let spawnRate = 80; let speedMult = 1;
+            if(appData.difficulty === 'easy') { spawnRate = 120; speedMult = 0.6; }
+            if(appData.difficulty === 'hard') { spawnRate = 50; speedMult = 1.5; }
+
+            const timeMult = getTimeMultiplier();
+            const adjustedSpawnRate = spawnRate / timeMult;
+
+            if(gameState.spawnTimer > adjustedSpawnRate) {
+                gameState.spawnTimer = 0;
+                const isCorrect = Math.random() > 0.5;
+                const list = isCorrect ? gameState.correctList : gameState.wrongList;
+                if(list.length > 0) {
+                    const text = list[Math.floor(Math.random() * list.length)];
+                    const xPos = Math.random() * (els.canvas.width - 100) + 50;
+                    gameState.fruits.push(new Fruit(xPos, text, isCorrect, speedMult));
+                }
+            }
+
+            const basePts = getPointsPerCatch();
+
+            gameState.fruits.forEach(fruit => {
+                fruit.update(timeMult);
+                [teams.t1, teams.t2].forEach(team => {
+                    if(!fruit.markedForDeletion && fruit.x > team.x - 20 && fruit.x < team.x + team.width + 20 && fruit.y > team.y && fruit.y < team.y + team.height) {
+                        fruit.markedForDeletion = true;
+                        if(fruit.isCorrect) {
+                            team.combo++;
+                            let points = basePts + (team.combo > 2 ? 5 : 0);
+                            team.score += points;
+                            sounds.correct();
+                            createParticles(fruit.x, fruit.y, '#FFEB3B', 20);
+                            gameState.feedbacks.push(new Feedback(fruit.x, fruit.y, `+${points}`, '#4CAF50'));
+                        } else {
+                            team.combo = 0; team.score -= 5; team.shake = 10;
+                            sounds.wrong();
+                            createParticles(fruit.x, fruit.y, '#F44336', 15);
+                            gameState.feedbacks.push(new Feedback(fruit.x, fruit.y, "Oops!", '#F44336'));
+                        }
+                        updateScoresUI();
+                    }
+                });
+            });
+
+            gameState.fruits = gameState.fruits.filter(f => !f.markedForDeletion);
+            gameState.particles.forEach(p => p.update()); gameState.particles = gameState.particles.filter(p => p.life > 0);
+            gameState.feedbacks.forEach(f => f.update()); gameState.feedbacks = gameState.feedbacks.filter(f => f.life > 0);
+        }
+
+        function gameLoop() {
+            if(!gameState.isRunning) return;
+            if(!gameState.isPaused) {
+                ctx.clearRect(0, 0, els.canvas.width, els.canvas.height);
+                updateLogic(); drawBackground();
+                drawBasket(teams.t1); drawBasket(teams.t2);
+                gameState.fruits.forEach(f => f.draw(ctx));
+                gameState.particles.forEach(p => p.draw(ctx));
+                gameState.feedbacks.forEach(f => f.draw(ctx));
+            }
+            gameState.animationFrameReq = requestAnimationFrame(gameLoop);
+        }
+
+        function showStartScreen() {
+            sounds.click();
+            views.panel.classList.remove('active');
+            views.game.classList.remove('active');
+            views.start.classList.add('active');
+            document.getElementById('game-over-overlay').style.display = 'none';
+        }
+
+        function showTeacherPanel() {
+            sounds.click();
+            views.start.classList.remove('active');
+            views.game.classList.remove('active');
+            views.panel.classList.add('active');
+            document.getElementById('game-over-overlay').style.display = 'none';
+        }
+
+        function startGame() {
+            sounds.click();
+            saveData();
+            
+            const cat = appData.categories.find(c => c.id === appData.activeCategoryId);
+            if(!cat) return alert("Please select a valid category!");
+            
+            gameState.activeCategory = cat;
+            gameState.correctList = cat.correctWords.split(',').map(w => w.trim()).filter(w=>w);
+            gameState.wrongList = cat.wrongWords.split(',').map(w => w.trim()).filter(w=>w);
+            if(gameState.correctList.length === 0) return alert("Add some correct words first!");
+
+            views.start.classList.remove('active');
+            views.panel.classList.remove('active');
+            views.game.classList.add('active');
+            document.getElementById('instructions-display').innerText = appData.instructions + ` (${cat.name})`;
+            
+            resizeCanvas();
+
+            teams.t1.score = 0; teams.t1.combo = 0;
+            teams.t2.score = 0; teams.t2.combo = 0;
+            teams.t1.x = els.canvas.width * 0.25 - teams.t1.width/2;
+            teams.t2.x = els.canvas.width * 0.75 - teams.t2.width/2;
+            
+            gameState.fruits = []; gameState.particles = []; gameState.feedbacks = [];
+            gameState.timeRemaining = appData.duration; gameState.isPaused = false;
+            updateScoresUI(); updateTimerUI();
+
+            const overlay = document.getElementById('countdown-overlay');
+            const txt = document.getElementById('countdown-text');
+            overlay.style.display = 'flex'; document.getElementById('game-over-overlay').style.display = 'none';
+
+            let count = 3; txt.innerText = count; playTone(400, 'square', 0.1, 0.1);
+            
+            const countInt = setInterval(() => {
+                count--;
+                if(count > 0) { txt.innerText = count; playTone(400, 'square', 0.1, 0.1); }
+                else if (count === 0) { txt.innerText = "GO!"; playTone(800, 'square', 0.3, 0.2); }
+                else { clearInterval(countInt); overlay.style.display = 'none'; beginRunning(); }
+            }, 1000);
+        }
+
+        function beginRunning() {
+            gameState.isRunning = true; gameState.lastFrameTime = performance.now();
+            gameState.animationFrameReq = requestAnimationFrame(gameLoop);
+            
+            gameState.timerInterval = setInterval(() => {
+                if(!gameState.isPaused) {
+                    gameState.timeRemaining--; updateTimerUI();
+                    if(gameState.timeRemaining <= 0) endGame();
+                }
+            }, 1000);
+        }
+
+        function togglePause() {
+            if(!gameState.isRunning) return;
+            sounds.click(); gameState.isPaused = !gameState.isPaused;
+            document.getElementById('pause-overlay').style.display = gameState.isPaused ? 'flex' : 'none';
+        }
+
+        function endGameEarly() {
+            if(confirm("End game early and return to main menu?")) { endGame(); showStartScreen(); }
+        }
+
+        function endGame() {
+            gameState.isRunning = false; clearInterval(gameState.timerInterval); cancelAnimationFrame(gameState.animationFrameReq);
+            sounds.win();
+            const overOverlay = document.getElementById('game-over-overlay');
+            document.getElementById('final-t1-score').innerText = teams.t1.score;
+            document.getElementById('final-t2-score').innerText = teams.t2.score;
+            
+            const ann = document.getElementById('winner-announcement');
+            if(teams.t1.score > teams.t2.score) ann.innerText = "Team 1 Wins! 🎉";
+            else if(teams.t2.score > teams.t1.score) ann.innerText = "Team 2 Wins! 🎉";
+            else ann.innerText = "It's a Tie! 🤝";
+            overOverlay.style.display = 'flex';
+        }
+
+        function playAgain() { startGame(); }
+
+        function updateScoresUI() {
+            document.getElementById('t1-score').innerText = teams.t1.score;
+            document.getElementById('t2-score').innerText = teams.t2.score;
+            document.getElementById('t1-combo').innerText = teams.t1.combo > 2 ? `${teams.t1.combo}x COMBO!` : '';
+            document.getElementById('t2-combo').innerText = teams.t2.combo > 2 ? `${teams.t2.combo}x COMBO!` : '';
+        }
+
+        function updateTimerUI() {
+            const m = Math.floor(gameState.timeRemaining / 60).toString().padStart(2, '0');
+            const s = (gameState.timeRemaining % 60).toString().padStart(2, '0');
+            const el = document.getElementById('game-timer'); el.innerText = `${m}:${s}`;
+            
+            if(gameState.timeRemaining <= 10) {
+                el.style.color = 'red'; el.style.transform = gameState.timeRemaining % 2 === 0 ? 'scale(1.1)' : 'scale(1)';
+                playTone(300, 'sine', 0.1, 0.05); 
+            } else { el.style.color = '#E91E63'; el.style.transform = 'scale(1)'; }
+        }
+
+        window.onload = () => { loadData(); createParticles(-100, -100, '#000', 50); gameState.particles = []; };
+    </script>
+</body>
+</html>
